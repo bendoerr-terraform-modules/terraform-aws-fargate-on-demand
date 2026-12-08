@@ -33,7 +33,7 @@ func TestDefaults(t *testing.T) {
 	terraformOptions := &terraform.Options{
 		// The path to where our Terraform code is located
 		TerraformDir: tempTestFolder,
-		Upgrade:      true,
+		Upgrade:      false,
 		Vars: map[string]interface{}{
 			"namespace":              rndns,
 			"discord_bot_auth_token": discordBotAuthToken,
