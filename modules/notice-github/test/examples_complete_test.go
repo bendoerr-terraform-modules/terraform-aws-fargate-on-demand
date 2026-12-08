@@ -30,6 +30,7 @@ import (
 //   - GITHUB_STATUS_REPO   e.g. "bendoerr-terraform-modules/notice-github-sandbox"
 //   - NOTICE_GITHUB_TOKEN  fine-grained PAT, contents:write on that repo only
 func TestDefaults(t *testing.T) {
+	ctx := context.Background()
 	t.Parallel()
 
 	githubRepo := os.Getenv("GITHUB_STATUS_REPO")
@@ -42,7 +43,7 @@ func TestDefaults(t *testing.T) {
 	terraformFolderRelativeToRoot := "examples/complete"
 	tempTestFolder := test_structure.CopyTerraformFolderToTemp(t, rootFolder, terraformFolderRelativeToRoot)
 
-	rndns := random.UniqueId()
+	rndns := random.UniqueID()
 	// Unique, namespaced path per run so parallel/repeated runs never collide.
 	stateFilePath := fmt.Sprintf("runs/%s.json", strings.ToLower(rndns))
 
@@ -59,10 +60,10 @@ func TestDefaults(t *testing.T) {
 
 	// Always clean up: destroy AWS resources AND delete the state file we wrote.
 	defer deleteStateFile(t, githubRepo, githubToken, stateFilePath)
-	defer terraform.Destroy(t, terraformOptions)
-	terraform.InitAndApply(t, terraformOptions)
+	defer terraform.DestroyContext(t, ctx, terraformOptions)
+	terraform.InitAndApplyContext(t, ctx, terraformOptions)
 
-	snsTopic := terraform.Output(t, terraformOptions, "sns_topic")
+	snsTopic := terraform.OutputContext(t, ctx, terraformOptions, "sns_topic")
 
 	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion("us-east-1"))
 	if err != nil {
@@ -70,8 +71,8 @@ func TestDefaults(t *testing.T) {
 	}
 	snsSvc := sns.NewFromConfig(cfg)
 
-	testClusterName := random.UniqueId()
-	testServiceName := random.UniqueId()
+	testClusterName := random.UniqueID()
+	testServiceName := random.UniqueID()
 	testEventName := "active"
 
 	testEvent := map[string]string{

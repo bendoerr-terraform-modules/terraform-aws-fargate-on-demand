@@ -19,6 +19,7 @@ import (
 )
 
 func TestDefaults(t *testing.T) {
+	ctx := context.Background()
 	t.Parallel()
 
 	rootFolder := "../"
@@ -27,7 +28,7 @@ func TestDefaults(t *testing.T) {
 	tempTestFolder := test_structure.CopyTerraformFolderToTemp(t, rootFolder, terraformFolderRelativeToRoot)
 
 	// Will be used in dns names, need to normalize to lower case letters
-	rndns := strings.ToLower(random.UniqueId())
+	rndns := strings.ToLower(random.UniqueID())
 
 	terraformOptions := &terraform.Options{
 		// The path to where our Terraform code is located
@@ -39,19 +40,19 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// At the end of the test, run `terraform destroy` to clean up any resources that were created
-	defer terraform.Destroy(t, terraformOptions)
+	defer terraform.DestroyContext(t, ctx, terraformOptions)
 
 	// This will run `terraform init` and `terraform apply` and fail the test if there are any errors
-	terraform.InitAndApply(t, terraformOptions)
+	terraform.InitAndApplyContext(t, ctx, terraformOptions)
 
 	// Print the output
-	_, _ = pretty.Println(terraform.OutputAll(t, terraformOptions))
+	_, _ = pretty.Println(terraform.OutputAllContext(t, ctx, terraformOptions))
 
 	// Get the test role
-	testRecordControlRoleArn := terraform.Output(t, terraformOptions, "test_record_control_role_arn")
-	testZoneId := terraform.Output(t, terraformOptions, "test_route53_zone_id")
-	testZoneName := terraform.Output(t, terraformOptions, "test_route53_zone_name")
-	testRecordName := terraform.Output(t, terraformOptions, "record_name")
+	testRecordControlRoleArn := terraform.OutputContext(t, ctx, terraformOptions, "test_record_control_role_arn")
+	testZoneId := terraform.OutputContext(t, ctx, terraformOptions, "test_route53_zone_id")
+	testZoneName := terraform.OutputContext(t, ctx, terraformOptions, "test_route53_zone_name")
+	testRecordName := terraform.OutputContext(t, ctx, terraformOptions, "record_name")
 
 	// AWS Session
 	cfg, err := config.LoadDefaultConfig(
@@ -128,7 +129,7 @@ func TestDefaults(t *testing.T) {
 	route53svc2 := route53.NewFromConfig(cfg2)
 
 	// IAM policy propagation is eventually consistent; retry until the role works.
-	_, err = retry.DoWithRetryE(t, "wait for IAM propagation", 10, 5*time.Second, func() (string, error) {
+	_, err = retry.DoWithRetryContextE(t, ctx, "wait for IAM propagation", 10, 5*time.Second, func() (string, error) {
 		_, e := route53svc2.GetHostedZone(context.TODO(), &route53.GetHostedZoneInput{Id: &testZoneId})
 		return "", e
 	})

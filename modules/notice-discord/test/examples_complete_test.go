@@ -18,6 +18,7 @@ import (
 )
 
 func TestDefaults(t *testing.T) {
+	ctx := context.Background()
 	t.Parallel()
 
 	rootFolder := "../"
@@ -25,7 +26,7 @@ func TestDefaults(t *testing.T) {
 
 	tempTestFolder := test_structure.CopyTerraformFolderToTemp(t, rootFolder, terraformFolderRelativeToRoot)
 
-	rndns := random.UniqueId()
+	rndns := random.UniqueID()
 
 	discordBotAuthToken := os.Getenv("DISCORD_BOT_AUTH_TOKEN")
 	discordChannelID := os.Getenv("DISCORD_CHANNEL_ID")
@@ -42,13 +43,13 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// At the end of the test, run `terraform destroy` to clean up any resources that were created
-	defer terraform.Destroy(t, terraformOptions)
+	defer terraform.DestroyContext(t, ctx, terraformOptions)
 
 	// This will run `terraform init` and `terraform apply` and fail the test if there are any errors
-	terraform.InitAndApply(t, terraformOptions)
+	terraform.InitAndApplyContext(t, ctx, terraformOptions)
 
 	// Print out the output for debugging
-	_, _ = pretty.Print(terraform.OutputAll(t, terraformOptions))
+	_, _ = pretty.Print(terraform.OutputAllContext(t, ctx, terraformOptions))
 
 	// Create a channel to receive discord messages on so that we can check if the notification was sent
 	discordMessageChannel := make(chan *discordgo.MessageEmbed)
@@ -96,14 +97,14 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// Get the SNS Topic so that we can send a message
-	snsTopic := terraform.Output(t, terraformOptions, "sns_topic")
+	snsTopic := terraform.OutputContext(t, ctx, terraformOptions, "sns_topic")
 
 	// New SNS AWS Client
 	snsSvc := sns.NewFromConfig(cfg)
 
 	// Create an event message
-	testClusterName := random.UniqueId()
-	testServiceName := random.UniqueId()
+	testClusterName := random.UniqueID()
+	testServiceName := random.UniqueID()
 	testEventName := random.RandomString([]string{"start", "active", "inactive", "stop", "foobar"})
 
 	testEvent := map[string]string{
@@ -163,7 +164,7 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
-func makediff(want interface{}, got interface{}) string {
+func makediff(want, got interface{}) string {
 	s := fmt.Sprintf("\nwant: %# v", pretty.Formatter(want))
 	s = fmt.Sprintf("%s\ngot: %# v", s, pretty.Formatter(got))
 	diffs := pretty.Diff(want, got)
