@@ -1,9 +1,13 @@
-package test
+package test_test
 
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"os"
+	"slices"
+	"testing"
+	"time"
+
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/bwmarrin/discordgo"
@@ -11,12 +15,9 @@ import (
 	"github.com/gruntwork-io/terratest/modules/terraform"
 	test_structure "github.com/gruntwork-io/terratest/modules/test-structure"
 	"github.com/kr/pretty"
-	"k8s.io/utils/strings/slices"
-	"os"
-	"testing"
-	"time"
 )
 
+//nolint:gocognit // pre-existing; tracked in #656
 func TestDefaults(t *testing.T) {
 	ctx := context.Background()
 	t.Parallel()
@@ -73,7 +74,7 @@ func TestDefaults(t *testing.T) {
 	}(discord)
 
 	// Add a discord handler for new messages and if they match the channel id put them on our channel
-	discord.AddHandler(func(s *discordgo.Session, m *discordgo.MessageCreate) {
+	discord.AddHandler(func(_ *discordgo.Session, m *discordgo.MessageCreate) {
 		t.Log(m)
 
 		if m.ChannelID != discordChannelID {
@@ -162,15 +163,4 @@ func TestDefaults(t *testing.T) {
 			found = true
 		}
 	}
-}
-
-func makediff(want, got interface{}) string {
-	s := fmt.Sprintf("\nwant: %# v", pretty.Formatter(want))
-	s = fmt.Sprintf("%s\ngot: %# v", s, pretty.Formatter(got))
-	diffs := pretty.Diff(want, got)
-	s = fmt.Sprintf("%s\ndifferences: ", s)
-	for _, d := range diffs {
-		s = fmt.Sprintf("%s\n  - %s", s, d)
-	}
-	return s
 }

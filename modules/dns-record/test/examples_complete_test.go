@@ -1,7 +1,11 @@
-package test
+package test_test //nolint:cyclop // pre-existing package complexity; tracked in #656
 
 import (
 	"context"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
@@ -13,9 +17,6 @@ import (
 	"github.com/gruntwork-io/terratest/modules/terraform"
 	test_structure "github.com/gruntwork-io/terratest/modules/test-structure"
 	"github.com/kr/pretty"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestDefaults(t *testing.T) {
@@ -50,7 +51,7 @@ func TestDefaults(t *testing.T) {
 
 	// Get the test role
 	testRecordControlRoleArn := terraform.OutputContext(t, ctx, terraformOptions, "test_record_control_role_arn")
-	testZoneId := terraform.OutputContext(t, ctx, terraformOptions, "test_route53_zone_id")
+	testZoneID := terraform.OutputContext(t, ctx, terraformOptions, "test_route53_zone_id")
 	testZoneName := terraform.OutputContext(t, ctx, terraformOptions, "test_route53_zone_name")
 	testRecordName := terraform.OutputContext(t, ctx, terraformOptions, "record_name")
 
@@ -83,7 +84,7 @@ func TestDefaults(t *testing.T) {
 				},
 			}},
 		},
-		HostedZoneId: &testZoneId,
+		HostedZoneId: &testZoneID,
 	})
 
 	if err != nil {
@@ -107,7 +108,7 @@ func TestDefaults(t *testing.T) {
 					},
 				}},
 			},
-			HostedZoneId: &testZoneId,
+			HostedZoneId: &testZoneID,
 		})
 	}(route53svc)
 
@@ -130,7 +131,7 @@ func TestDefaults(t *testing.T) {
 
 	// IAM policy propagation is eventually consistent; retry until the role works.
 	_, err = retry.DoWithRetryContextE(t, ctx, "wait for IAM propagation", 10, 5*time.Second, func() (string, error) {
-		_, e := route53svc2.GetHostedZone(context.TODO(), &route53.GetHostedZoneInput{Id: &testZoneId})
+		_, e := route53svc2.GetHostedZone(context.TODO(), &route53.GetHostedZoneInput{Id: &testZoneID})
 		return "", e
 	})
 
@@ -140,8 +141,8 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// Validate that we can list the zone records
-	record_sets, err := route53svc2.ListResourceRecordSets(context.TODO(), &route53.ListResourceRecordSetsInput{
-		HostedZoneId: &testZoneId,
+	recordSets, err := route53svc2.ListResourceRecordSets(context.TODO(), &route53.ListResourceRecordSetsInput{
+		HostedZoneId: &testZoneID,
 	})
 
 	if err != nil {
@@ -150,7 +151,7 @@ func TestDefaults(t *testing.T) {
 	}
 
 	found := false
-	for _, rs := range record_sets.ResourceRecordSets {
+	for _, rs := range recordSets.ResourceRecordSets {
 		if strings.TrimRight(*rs.Name, ".") == testRecordName {
 			found = true
 			break
@@ -177,7 +178,7 @@ func TestDefaults(t *testing.T) {
 				},
 			}},
 		},
-		HostedZoneId: &testZoneId,
+		HostedZoneId: &testZoneID,
 	})
 
 	if err != nil {
@@ -200,7 +201,7 @@ func TestDefaults(t *testing.T) {
 				},
 			}},
 		},
-		HostedZoneId: &testZoneId,
+		HostedZoneId: &testZoneID,
 	})
 
 	if err == nil {
