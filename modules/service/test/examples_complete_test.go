@@ -593,7 +593,7 @@ func TestServiceParkedAtZero(t *testing.T) {
 
 	terraformOptions := &terraform.Options{
 		TerraformDir: tempTestFolder,
-		Upgrade:      true,
+		Upgrade:      false,
 		Vars: map[string]interface{}{
 			"namespace": rndns,
 		},

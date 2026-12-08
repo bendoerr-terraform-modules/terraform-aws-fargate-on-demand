@@ -1,4 +1,4 @@
-package test
+package test_test
 
 import (
 	"bytes"
@@ -29,7 +29,10 @@ import (
 // Driven by CI secrets (see test.yml). Skips locally when unset:
 //   - GITHUB_STATUS_REPO   e.g. "bendoerr-terraform-modules/notice-github-sandbox"
 //   - NOTICE_GITHUB_TOKEN  fine-grained PAT, contents:write on that repo only
+//
+//nolint:gocognit // pre-existing; tracked in #656
 func TestDefaults(t *testing.T) {
+	ctx := context.Background()
 	t.Parallel()
 
 	githubRepo := os.Getenv("GITHUB_STATUS_REPO")
@@ -42,13 +45,13 @@ func TestDefaults(t *testing.T) {
 	terraformFolderRelativeToRoot := "examples/complete"
 	tempTestFolder := test_structure.CopyTerraformFolderToTemp(t, rootFolder, terraformFolderRelativeToRoot)
 
-	rndns := random.UniqueId()
+	rndns := random.UniqueID()
 	// Unique, namespaced path per run so parallel/repeated runs never collide.
 	stateFilePath := fmt.Sprintf("runs/%s.json", strings.ToLower(rndns))
 
 	terraformOptions := &terraform.Options{
 		TerraformDir: tempTestFolder,
-		Upgrade:      true,
+		Upgrade:      false,
 		Vars: map[string]interface{}{
 			"namespace":       rndns,
 			"github_token":    githubToken,
@@ -59,10 +62,10 @@ func TestDefaults(t *testing.T) {
 
 	// Always clean up: destroy AWS resources AND delete the state file we wrote.
 	defer deleteStateFile(t, githubRepo, githubToken, stateFilePath)
-	defer terraform.Destroy(t, terraformOptions)
-	terraform.InitAndApply(t, terraformOptions)
+	defer terraform.DestroyContext(t, ctx, terraformOptions)
+	terraform.InitAndApplyContext(t, ctx, terraformOptions)
 
-	snsTopic := terraform.Output(t, terraformOptions, "sns_topic")
+	snsTopic := terraform.OutputContext(t, ctx, terraformOptions, "sns_topic")
 
 	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion("us-east-1"))
 	if err != nil {
@@ -70,8 +73,8 @@ func TestDefaults(t *testing.T) {
 	}
 	snsSvc := sns.NewFromConfig(cfg)
 
-	testClusterName := random.UniqueId()
-	testServiceName := random.UniqueId()
+	testClusterName := random.UniqueID()
+	testServiceName := random.UniqueID()
 	testEventName := "active"
 
 	testEvent := map[string]string{
@@ -101,9 +104,9 @@ func TestDefaults(t *testing.T) {
 		case <-deadline:
 			t.Fatalf("timeout: service %q never appeared in %s", testServiceName, stateFilePath)
 		case <-time.After(5 * time.Second):
-			doc, _, err := fetchState(githubRepo, githubToken, stateFilePath)
-			if err != nil {
-				t.Logf("fetch state (not ready yet): %v", err)
+			doc, _, errFetch := fetchState(githubRepo, githubToken, stateFilePath)
+			if errFetch != nil {
+				t.Logf("fetch state (not ready yet): %v", errFetch)
 				continue
 			}
 			svc, ok := doc.Services[testServiceName]
@@ -152,7 +155,7 @@ func ghRequest(method, repo, path, token string, body []byte) (*http.Response, e
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("X-Github-Api-Version", "2022-11-28")
 	return http.DefaultClient.Do(req)
 }
 
@@ -171,8 +174,8 @@ func fetchState(repo, token, path string) (*stateDoc, string, error) {
 		Content string `json:"content"`
 		SHA     string `json:"sha"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
-		return nil, "", err
+	if errDecode := json.NewDecoder(res.Body).Decode(&payload); errDecode != nil {
+		return nil, "", errDecode
 	}
 	// The contents API wraps base64 at 76 columns with newlines; strip them.
 	clean := strings.NewReplacer("\n", "", "\r", "").Replace(payload.Content)
@@ -182,8 +185,8 @@ func fetchState(repo, token, path string) (*stateDoc, string, error) {
 	}
 
 	var doc stateDoc
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, "", err
+	if errUnmarshal := json.Unmarshal(raw, &doc); errUnmarshal != nil {
+		return nil, "", errUnmarshal
 	}
 	return &doc, payload.SHA, nil
 }

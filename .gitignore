@@ -1,1 +1,4 @@
 .terraform.lock.hcl
+
+# CI pins providers for the test examples (HashiCorp CI breach, HCSEC-2026-64)
+!modules/*/examples/*/.terraform.lock.hcl

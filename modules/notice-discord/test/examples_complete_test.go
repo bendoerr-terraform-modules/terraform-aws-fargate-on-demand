@@ -1,9 +1,13 @@
-package test
+package test_test //nolint:cyclop // pre-existing package complexity; tracked in #656
 
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"os"
+	"slices"
+	"testing"
+	"time"
+
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/bwmarrin/discordgo"
@@ -11,13 +15,11 @@ import (
 	"github.com/gruntwork-io/terratest/modules/terraform"
 	test_structure "github.com/gruntwork-io/terratest/modules/test-structure"
 	"github.com/kr/pretty"
-	"k8s.io/utils/strings/slices"
-	"os"
-	"testing"
-	"time"
 )
 
+//nolint:gocognit // pre-existing; tracked in #656
 func TestDefaults(t *testing.T) {
+	ctx := context.Background()
 	t.Parallel()
 
 	rootFolder := "../"
@@ -25,7 +27,7 @@ func TestDefaults(t *testing.T) {
 
 	tempTestFolder := test_structure.CopyTerraformFolderToTemp(t, rootFolder, terraformFolderRelativeToRoot)
 
-	rndns := random.UniqueId()
+	rndns := random.UniqueID()
 
 	discordBotAuthToken := os.Getenv("DISCORD_BOT_AUTH_TOKEN")
 	discordChannelID := os.Getenv("DISCORD_CHANNEL_ID")
@@ -33,7 +35,7 @@ func TestDefaults(t *testing.T) {
 	terraformOptions := &terraform.Options{
 		// The path to where our Terraform code is located
 		TerraformDir: tempTestFolder,
-		Upgrade:      true,
+		Upgrade:      false,
 		Vars: map[string]interface{}{
 			"namespace":              rndns,
 			"discord_bot_auth_token": discordBotAuthToken,
@@ -42,13 +44,13 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// At the end of the test, run `terraform destroy` to clean up any resources that were created
-	defer terraform.Destroy(t, terraformOptions)
+	defer terraform.DestroyContext(t, ctx, terraformOptions)
 
 	// This will run `terraform init` and `terraform apply` and fail the test if there are any errors
-	terraform.InitAndApply(t, terraformOptions)
+	terraform.InitAndApplyContext(t, ctx, terraformOptions)
 
 	// Print out the output for debugging
-	_, _ = pretty.Print(terraform.OutputAll(t, terraformOptions))
+	_, _ = pretty.Print(terraform.OutputAllContext(t, ctx, terraformOptions))
 
 	// Create a channel to receive discord messages on so that we can check if the notification was sent
 	discordMessageChannel := make(chan *discordgo.MessageEmbed)
@@ -72,7 +74,7 @@ func TestDefaults(t *testing.T) {
 	}(discord)
 
 	// Add a discord handler for new messages and if they match the channel id put them on our channel
-	discord.AddHandler(func(s *discordgo.Session, m *discordgo.MessageCreate) {
+	discord.AddHandler(func(_ *discordgo.Session, m *discordgo.MessageCreate) {
 		t.Log(m)
 
 		if m.ChannelID != discordChannelID {
@@ -96,14 +98,14 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// Get the SNS Topic so that we can send a message
-	snsTopic := terraform.Output(t, terraformOptions, "sns_topic")
+	snsTopic := terraform.OutputContext(t, ctx, terraformOptions, "sns_topic")
 
 	// New SNS AWS Client
 	snsSvc := sns.NewFromConfig(cfg)
 
 	// Create an event message
-	testClusterName := random.UniqueId()
-	testServiceName := random.UniqueId()
+	testClusterName := random.UniqueID()
+	testServiceName := random.UniqueID()
 	testEventName := random.RandomString([]string{"start", "active", "inactive", "stop", "foobar"})
 
 	testEvent := map[string]string{
@@ -161,15 +163,4 @@ func TestDefaults(t *testing.T) {
 			found = true
 		}
 	}
-}
-
-func makediff(want interface{}, got interface{}) string {
-	s := fmt.Sprintf("\nwant: %# v", pretty.Formatter(want))
-	s = fmt.Sprintf("%s\ngot: %# v", s, pretty.Formatter(got))
-	diffs := pretty.Diff(want, got)
-	s = fmt.Sprintf("%s\ndifferences: ", s)
-	for _, d := range diffs {
-		s = fmt.Sprintf("%s\n  - %s", s, d)
-	}
-	return s
 }
