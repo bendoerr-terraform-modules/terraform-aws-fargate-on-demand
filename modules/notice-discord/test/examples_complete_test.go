@@ -1,4 +1,4 @@
-package test_test
+package test_test //nolint:cyclop // pre-existing package complexity; tracked in #656
 
 import (
 	"context"
