@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.26
 	github.com/aws/aws-sdk-go-v2/service/backup v1.72.1
-	github.com/aws/aws-sdk-go-v2/service/efs v1.52.1
+	github.com/aws/aws-sdk-go-v2/service/efs v1.53.0
 	github.com/gruntwork-io/terratest v1.0.1
 )
 
