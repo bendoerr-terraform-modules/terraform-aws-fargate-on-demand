@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: bendoerr-terraform-modules/workflows/.github/workflows/lint.yml@6dc90e3b2c08d02acd08571fb5dbf7d9e78a38d4 # v1.3.4
+    uses: bendoerr-terraform-modules/workflows/.github/workflows/lint.yml@26d7c7659125f3f91e99649d0360c42992ab797d # v1.4.0
     with:
       golangci: true
       golangci_workdirs: '["modules/launcher/test","modules/persistence/test","modules/dns-record/test","modules/notice-github/test","modules/notice-discord/test","modules/notice-parameter-store/test","modules/efs-access/test","modules/service/test"]'
